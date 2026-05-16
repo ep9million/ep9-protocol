@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EP9 Trading Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f12;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #252a3a;
+    --accent: #3b82f6;
+    --accent2: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --dim: #94a3b8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 32px 24px;
+    max-width: 860px;
+    margin: 0 auto;
+  }
+
+  h1 { font-family: 'IBM Plex Mono', monospace; font-size: 15px; letter-spacing: 0.15em; color: var(--accent); text-transform: uppercase; margin-bottom: 4px; }
+  .subtitle { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 28px; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 6px; margin-bottom: 24px; flex-wrap: wrap; }
+  .tab { background: var(--surface); border: 1px solid var(--border); color: var(--dim); font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 16px; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
+  .tab:hover { border-color: var(--accent); color: var(--text); }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* TIMELINE — pure flexbox, no absolute positioning */
+  .timeline { display: flex; flex-direction: column; }
+  .tl-row { display: flex; align-items: stretch; }
+
+  .tl-left {
+    width: 90px;
+    min-width: 90px;
+    flex-shrink: 0;
+    padding-right: 12px;
+    padding-top: 5px;
+    text-align: right;
+  }
+  .tl-time {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    line-height: 1.3;
+  }
+
+  .tl-connector {
+    width: 20px;
+    min-width: 20px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 5px;
+  }
+  .tl-dot {
+    width: 10px;
+    height: 10px;
+    min-height: 10px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    flex-shrink: 0;
+  }
+  .tl-line {
+    width: 1px;
+    background: var(--border);
+    flex: 1;
+    min-height: 12px;
+    margin-top: 3px;
+  }
+  .tl-row:last-child .tl-line { background: transparent; }
+
+  .tl-right {
+    flex: 1;
+    min-width: 0;
+    padding-left: 14px;
+    padding-bottom: 18px;
+  }
+
+  .tl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+  .tl-card h3 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text); letter-spacing: 0.06em; margin-bottom: 8px; text-transform: uppercase; }
+  .tl-card ul { list-style: none; }
+  .tl-card li { font-size: 13px; color: var(--dim); padding: 3px 0; display: flex; align-items: flex-start; gap: 8px; }
+  .tl-card li::before { content: '—'; color: var(--border); flex-shrink: 0; margin-top: 1px; }
+  .tl-card li strong { color: var(--text); }
+  .block-warn { background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2); border-radius: 4px; padding: 7px 10px; margin-top: 10px; font-size: 12px; color: var(--warn); }
+
+  .badge { display: inline-block; font-size: 9px; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+  .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); border: 1px solid rgba(245,158,11,0.3); }
+  .badge-ok   { background: rgba(16,185,129,0.12); color: var(--accent2); border: 1px solid rgba(16,185,129,0.25); }
+  .badge-blue { background: rgba(59,130,246,0.12); color: var(--accent);  border: 1px solid rgba(59,130,246,0.25); }
+
+  /* SECTION TITLES */
+  .section-title { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; margin-top: 22px; }
+  .section-title:first-child { margin-top: 0; }
+
+  /* RULES GRID */
+  .rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .rule-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; border-left: 3px solid; }
+  .rule-card.danger { border-left-color: var(--danger); }
+  .rule-card.warn   { border-left-color: var(--warn); }
+  .rule-card.ok     { border-left-color: var(--accent2); }
+  .rule-card.blue   { border-left-color: var(--accent); }
+  .rule-card h4 { font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+  .rule-card.danger h4 { color: var(--danger); }
+  .rule-card.warn h4   { color: var(--warn); }
+  .rule-card.ok h4     { color: var(--accent2); }
+  .rule-card.blue h4   { color: var(--accent); }
+  .rule-card p { font-size: 12px; color: var(--dim); line-height: 1.5; }
+
+  /* TABLE */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 20px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 380px; }
+  th { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { font-size: 13px; color: var(--dim); padding: 9px 12px; border-bottom: 1px solid rgba(37,42,58,0.5); }
+  td:first-child { color: var(--text); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  .val      { color: var(--accent2); font-family: 'IBM Plex Mono', monospace; }
+  .val-warn { color: var(--warn);    font-family: 'IBM Plex Mono', monospace; }
+
+  /* CHECKLIST */
+  .checklist { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; user-select: none; }
+  .check-item:last-child { border-bottom: none; }
+  .check-item:hover { background: var(--surface2); }
+  .check-box { width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 3px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .check-item.checked .check-box { background: var(--accent2); border-color: var(--accent2); }
+  .check-item.checked .check-box::after { content: '✓'; font-size: 10px; color: #fff; }
+  .check-item.checked .check-label { color: var(--muted); text-decoration: line-through; }
+  .check-label { font-size: 13px; color: var(--dim); }
+  .check-label strong { color: var(--text); }
+  .check-section { padding: 8px 14px; background: var(--surface2); font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+
+  /* NON-NEGOTIABLES */
+  .noneg { background: rgba(239,68,68,0.06); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; padding: 14px; margin-bottom: 20px; }
+  .noneg h3 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--danger); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+  .noneg-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(239,68,68,0.1); }
+  .noneg-item:last-child { border-bottom: none; }
+  .noneg-num { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--danger); width: 20px; flex-shrink: 0; padding-top: 2px; }
+  .noneg-text { font-size: 13px; color: #fca5a5; }
+
+  /* REFLECTION */
+  .q-block { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-bottom: 10px; }
+  .q-block h4 { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .q-block li { font-size: 13px; color: var(--dim); padding: 3px 0; list-style: none; display: flex; gap: 8px; }
+  .q-block li::before { content: '?'; font-family: 'IBM Plex Mono'; color: var(--accent); flex-shrink: 0; }
+
+  .reset-btn { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 4px; cursor: pointer; float: right; margin-bottom: 8px; }
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* MOBILE */
+  @media (max-width: 500px) {
+    body { padding: 16px 12px; }
+    .tl-left { width: 66px; min-width: 66px; }
+    .tl-time { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>EP9 Trading Protocol</h1>
+<div class="subtitle">Daily Routine · Position Sizing · Rules · Reflection</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('schedule', this)">Schedule</div>
+  <div class="tab"        onclick="switchTab('sizing', this)">Position Sizing</div>
+  <div class="tab"        onclick="switchTab('rules', this)">Rules</div>
+  <div class="tab"        onclick="switchTab('checklist', this)">Checklist</div>
+  <div class="tab"        onclick="switchTab('reflect', this)">Reflect</div>
+</div>
+
+<!-- SCHEDULE -->
+<div class="panel active" id="panel-schedule">
+  <div class="timeline">
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">7:00 AM</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Pre-Market Prep <span class="badge badge-blue">No entries</span></h3>
+        <ul>
+          <li>Check earnings calendar — flag open positions reporting within 2 days for <strong>immediate exit at open</strong></li>
+          <li>Run EP9, DEP, SB scans. Review pre/post-market catalysts</li>
+          <li>Validate setups against EP9 criteria. Pre-load conviction orders</li>
+          <li>Build watchlist. Classify as <strong>Cats</strong> (big catalyst) or <strong>Dogs</strong> (small)</li>
+        </ul>
+        <div class="block-warn">⚠ NO pre-market entries. Preparation only.</div>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">8:30 AM</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Market Open — Execute <span class="badge badge-ok">High Focus</span></h3>
+        <ul>
+          <li>Fire saved orders if pre-market conviction setups open <strong>positive</strong></li>
+          <li>Force-exit any flagged earnings positions immediately</li>
+          <li>Run Combo Bullish + EP9M scan — sort by volume (shows EP9M early)</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">8:30–8:50</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Opening SOS Scans <span class="badge badge-ok">First 20 min</span></h3>
+        <ul>
+          <li>Run EP9M, Combo, Dollar Breakout simultaneously — <strong>sort by volume</strong></li>
+          <li>Target <strong>1–2 SOS setups</strong> (Theme + Sales Growth + Liquid Lava)</li>
+          <li>Confirm all 4 SOS conditions. Ensure Risk% ≤ ADR%</li>
+          <li>Filter: Bucket 0 (no catalyst) → smaller size. Bucket 1 (has catalyst) → full size</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">8:50–9:30</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Execution Window <span class="badge badge-ok">Zero distractions</span></h3>
+        <ul>
+          <li>Buy, place stop at <strong>LOD</strong> immediately upon entry</li>
+          <li>Save <strong>T1 GTC</strong> (Entry + 2R) and <strong>T2 GTC</strong> (Entry + 3R) right away</li>
+          <li>Log entry day's LOD as Stage 1 stop alert</li>
+          <li>Goal: <strong>Fully positioned by 9:30 AM</strong></li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">9:30–2:00</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Mid-Day Chop Zone <span class="badge badge-warn">Hands off</span></h3>
+        <ul>
+          <li>Lowest-probability window. <strong>No new entries</strong> unless exceptional</li>
+          <li>Monitor open positions passively only</li>
+          <li>Study, journal, or step away entirely</li>
+          <li>If a swing is working, consider moving stop to HOD</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">2:00 PM</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Afternoon Scan</h3>
+        <ul>
+          <li>Run Bullish, WSS, SOS, EP9 scans</li>
+          <li>Look for stocks that consolidated all day and are now expanding with volume</li>
+          <li>Continuation plays and tight consolidation setups only</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">2:50–2:55</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Trailing Stops + Anticipation</h3>
+        <ul>
+          <li>Stage 3 runners: update stop to <strong>MAX(prior stop, prev day's LOD)</strong>. Stops only ratchet <strong>up</strong>, never down</li>
+          <li>If 3:00 PM close projected to break active stop → place <strong>MOC sell now</strong></li>
+          <li>Run 3:30 Anticipation + Reversal Bullish scan</li>
+          <li>3:35 PM — enter ANTS or RB setups for tomorrow</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="tl-row">
+      <div class="tl-left"><span class="tl-time">3:00 PM+</span></div>
+      <div class="tl-connector"><div class="tl-dot"></div><div class="tl-line"></div></div>
+      <div class="tl-right"><div class="tl-card">
+        <h3>Post-Market Review</h3>
+        <ul>
+          <li>Confirm all MOC exits executed at the bell</li>
+          <li>Run <strong>4% breadth study</strong> without exception</li>
+          <li>Journal all trades, gap-losses, stage transitions (T1 hit, T2 hit)</li>
+          <li>Prep NTRT cycle for tomorrow</li>
+        </ul>
+      </div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SIZING -->
+<div class="panel" id="panel-sizing">
+  <div class="section-title">Account Basis — $51,000</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--dim);">
+    <strong style="color:var(--text);">Full position (100%) = 25% of total equity = $12,750.</strong> Scale all sizes below from this base. 3 positions minimum, 5 maximum.
+  </div>
+  <div class="section-title">Position Sizing by Setup Type</div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Setup</th><th>Size</th><th>$ Value</th><th>Stop Type</th></tr>
+      <tr><td>DEP</td><td class="val">Large / Full</td><td class="val">$12,750</td><td>Tight stop</td></tr>
+      <tr><td>SOS — Cat (Catalyst)</td><td class="val">Full</td><td class="val">$12,750</td><td>Tight stop — LOD</td></tr>
+      <tr><td>SOS — Dog (No catalyst)</td><td class="val-warn">Small</td><td class="val-warn">~$5,000</td><td>Wider stop OK</td></tr>
+      <tr><td>Swing (30–50%)</td><td class="val">Partial</td><td class="val">$3,800–6,375</td><td>Can move to HOD if working</td></tr>
+      <tr><td>ANTS / RB</td><td class="val-warn">Small</td><td class="val-warn">~$2,500–5,000</td><td>Tight stop</td></tr>
+    </table>
+  </div>
+  <div class="section-title">The Core Sizing Rule</div>
+  <div class="rules-grid">
+    <div class="rule-card ok"><h4>Large position</h4><p>Tight stop. High confidence, clean setup. Full size only with catalyst.</p></div>
+    <div class="rule-card warn"><h4>Small position</h4><p>Wider stop acceptable. Use for Dogs (no catalyst) or lower-conviction setups.</p></div>
+    <div class="rule-card blue"><h4>Re-entry rule</h4><p>Do NOT re-enter before a new EP9M or DEP setup forms. Wait for the next clean setup on the same symbol.</p></div>
+    <div class="rule-card danger"><h4>Swing overrun</h4><p>Use 30/40/50 or up to 100% of a position. Never drag a dead stock — "don't bring a donkey when the stable is full of racehorses."</p></div>
+  </div>
+</div>
+
+<!-- RULES -->
+<div class="panel" id="panel-rules">
+  <div class="noneg">
+    <h3>The 4 Non-Negotiables</h3>
+    <div class="noneg-item"><div class="noneg-num">01</div><div class="noneg-text">No new mid-day entries unless exceptional setup appears</div></div>
+    <div class="noneg-item"><div class="noneg-num">02</div><div class="noneg-text">T1 + T2 GTC target orders saved immediately upon every entry</div></div>
+    <div class="noneg-item"><div class="noneg-num">03</div><div class="noneg-text">Stops never move down — only ratchet up</div></div>
+    <div class="noneg-item"><div class="noneg-num">04</div><div class="noneg-text">4% breadth study logged every single day without exception</div></div>
+  </div>
+  <div class="section-title">Mistakes to Never Repeat</div>
+  <div class="rules-grid">
+    <div class="rule-card danger"><h4>No pre-market entries</h4><p>Prep only before open. Zero entries until 8:30 AM.</p></div>
+    <div class="rule-card danger"><h4>No averaging down</h4><p>If stopped out, WAIT. Do not re-enter or average down immediately.</p></div>
+    <div class="rule-card danger"><h4>No extended stocks</h4><p>Must be tight. If it's extended, it's not your setup anymore.</p></div>
+    <div class="rule-card danger"><h4>No many positions</h4><p>3 min, 5 max. Spreading too thin = no edge.</p></div>
+    <div class="rule-card warn"><h4>Tight stops only</h4><p>Large position = tight stop. No exceptions. Partial limit stops are acceptable.</p></div>
+    <div class="rule-card warn"><h4>Precise entry + exit</h4><p>Be surgical. If you don't see the setup clearly, stay out.</p></div>
+    <div class="rule-card warn"><h4>Control risk</h4><p>Risk% must be ≤ ADR%. No boom-or-bust trades.</p></div>
+    <div class="rule-card ok"><h4>Trust your Trade Factory</h4><p>If you don't have confidence in the setup, do not get involved. No setup = no trade.</p></div>
+  </div>
+  <div class="section-title">Re-Entry Rule (GLW / APLD Lesson)</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:6px;padding:14px;font-size:13px;color:var(--dim);line-height:1.7;">
+    Do <strong style="color:var(--text);">NOT</strong> re-enter a trade before it sets up again with a new <strong style="color:var(--accent);">EP9M or DEP</strong>. Hesitation is correct — wait for the next clean signal on the same symbol. "WAIT FOR NEW SETUP" is the answer. A stock recovering intraday is <em>not</em> a new setup.
+  </div>
+</div>
+
+<!-- CHECKLIST -->
+<div class="panel" id="panel-checklist">
+  <button class="reset-btn" onclick="resetChecklist()">Reset</button>
+  <div style="clear:both;margin-bottom:8px;"></div>
+  <div class="checklist">
+    <div class="check-section">Pre-Market (7:00 AM)</div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Earnings check — flag open positions reporting ≤ 2 days</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Run EP9, DEP, SB scans. Review catalysts</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Classify watchlist: <strong>Cats vs Dogs</strong></div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Pre-load conviction orders. Watchlist finalized</div></div>
+    <div class="check-section">Open (8:30–9:30 AM)</div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Execute saved orders if setups open positive</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Force-exit any earnings-flagged positions</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Run EP9M + Combo + Dollar Breakout — sort by volume</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Identify 1–2 SOS setups. Confirm 4 conditions + Risk% ≤ ADR%</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Enter. Place stop at LOD <strong>immediately</strong></div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Save T1 GTC (Entry + 2R) and T2 GTC (Entry + 3R)</div></div>
+    <div class="check-section">Mid-Day (9:30–2:00 PM)</div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Hands off. Monitor passively only</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Study / journal / step away</div></div>
+    <div class="check-section">Afternoon (2:00–3:00 PM)</div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Run afternoon scan — continuation + tight consolidation</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">2:50 PM: Ratchet Stage 3 stops to MAX(prior stop, prev LOD)</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Place MOC sell if close will break active stop</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">3:35 PM: ANTS / RB entries for tomorrow if setup is there</div></div>
+    <div class="check-section">Post-Market Review</div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Confirm MOC exits executed correctly</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label"><strong>4% breadth study logged</strong></div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Journal: trades, gap-losses, stage transitions</div></div>
+    <div class="check-item" onclick="toggle(this)"><div class="check-box"></div><div class="check-label">Prep NTRT cycle for tomorrow</div></div>
+  </div>
+</div>
+
+<!-- REFLECT -->
+<div class="panel" id="panel-reflect">
+  <div class="q-block">
+    <h4>Setup Clarity</h4>
+    <ul>
+      <li>What is my timeframe? Does it match my personality?</li>
+      <li>What are my setups and criteria? When do they work — and when do they not?</li>
+      <li>Did I have a setup with real confidence, or was I forcing it?</li>
+    </ul>
+  </div>
+  <div class="q-block">
+    <h4>Execution Review</h4>
+    <ul>
+      <li>How were my entries? How were my exits?</li>
+      <li>Did I place stops immediately? Did I move any stop down?</li>
+      <li>Did I trade outside the high-probability windows?</li>
+      <li>How many positions did I hold? Was sizing correct?</li>
+    </ul>
+  </div>
+  <div class="q-block">
+    <h4>Drawdown Reflection</h4>
+    <ul>
+      <li>What caused any loss today — setup failure or execution failure?</li>
+      <li>Did I average down or re-enter without a new setup?</li>
+      <li>Did I hold through a stop because I had conviction? Was that right?</li>
+    </ul>
+  </div>
+  <div class="q-block">
+    <h4>Trade Factory Health</h4>
+    <ul>
+      <li>Are the stocks in my watchlist in the 80–200 range with big-move potential?</li>
+      <li>Am I focused on race horses — or did I drag in a donkey?</li>
+      <li>What is my NTRT (Next Right Trade Time) for tomorrow?</li>
+    </ul>
+  </div>
+  <div style="background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.2);border-radius:6px;padding:14px;font-size:13px;color:#6ee7b7;line-height:1.7;margin-top:4px;">
+    <strong>Reminder:</strong> Reflection turns a restless soul into a peaceful one. Deep Dives alone won't make you successful — you must pair them with honest reflection. True insight and confidence come from this process.
+  </div>
+</div>
+
+<script>
+  function switchTab(id, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('panel-' + id).classList.add('active');
+  }
+  function toggle(el) { el.classList.toggle('checked'); }
+  function resetChecklist() {
+    document.querySelectorAll('.check-item').forEach(i => i.classList.remove('checked'));
+  }
+</script>
+
+</body>
+</html>
